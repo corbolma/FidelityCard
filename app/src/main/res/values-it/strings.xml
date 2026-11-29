@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FidelityCard</string>
+    <string name="no_cards">Nessuna carta.\nPremi Scansiona, Da immagine o + per aggiungerne una.</string>
+    <string name="scan">Scansiona</string>
+    <string name="from_image">Da immagine</string>
+    <string name="scan_prompt">Inquadra il codice della carta</string>
+    <string name="new_card">Nuova carta</string>
+    <string name="edit_card">Modifica carta</string>
+    <string name="store_hint">Negozio (es. Coop)</string>
+    <string name="card_number">Numero carta</string>
+    <string name="code_type">Codice</string>
+    <string name="save">Salva</string>
+    <string name="cancel">Annulla</string>
+    <string name="back">Indietro</string>
+    <string name="edit">Modifica</string>
+    <string name="delete">Elimina</string>
+    <string name="delete_confirm">Eliminare %1$s?</string>
+    <string name="invalid_number">Numero non valido per il formato %1$s</string>
+    <string name="no_code_found">Nessun codice trovato nell\'immagine</string>
+    <string name="backup_export">Salva backup</string>
+    <string name="backup_import">Ripristina backup</string>
+    <string name="backup_saved">Backup salvato (%1$d carte)</string>
+    <string name="backup_imported">%1$d carte importate, %2$d già presenti</string>
+    <string name="backup_error">File di backup non valido o errore di salvataggio</string>
+    <string name="system_language">Lingua del telefono</string>
+    <string name="drop_here">Rilascia qui l\'immagine</string>
+    <string name="about">Informazioni su FidelityCard</string>
+    <string name="about_description">Le tue carte fedeltà nel telefono: scansioni il codice una volta e lo mostri alla cassa. Tutto resta sul telefono.</string>
+    <string name="about_version">Versione %1$s</string>
+    <string name="about_author">Realizzata da %1$s</string>
+    <string name="about_license">Libera e open source, licenza MIT</string>
+    <string name="close">Chiudi</string>
+</resources>

@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- tessera -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M32,36H76A6,6 0 0 1 82,42V66A6,6 0 0 1 76,72H32A6,6 0 0 1 26,66V42A6,6 0 0 1 32,36Z" />
+    <!-- fascia superiore -->
+    <path android:fillColor="#FB8C00"
+        android:pathData="M32,36H76A6,6 0 0 1 82,42V46H26V42A6,6 0 0 1 32,36Z" />
+    <!-- codice a barre -->
+    <path android:fillColor="#263238"
+        android:pathData="M33,52h2v14h-2z M37,52h1v14h-1z M40,52h3v14h-3z M45,52h1v14h-1z M48,52h2v14h-2z M52,52h1v14h-1z M55,52h3v14h-3z M60,52h1v14h-1z M63,52h2v14h-2z M67,52h1v14h-1z M70,52h3v14h-3z M74,52h1v14h-1z" />
+</vector>
