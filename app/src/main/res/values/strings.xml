@@ -30,4 +30,14 @@
     <string name="about_author">Made by %1$s</string>
     <string name="about_license">Free and open source, MIT license</string>
     <string name="close">Close</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_auto">Automatic check</string>
+    <string name="update_title">Update available</string>
+    <string name="update_text">FidelityCard %1$s is available (installed: %2$s).\n\nDownload it now? When the download finishes, open the file to install it: your cards are kept.</string>
+    <string name="update_download">Download</string>
+    <string name="update_news">What\'s new</string>
+    <string name="update_later">Later</string>
+    <string name="update_none">You already have the latest version (%1$s).</string>
+    <string name="update_error">Could not check for updates. Check your Internet connection and try again.</string>
+    <string name="update_banner">Version %1$s is available · tap to update</string>
 </resources>

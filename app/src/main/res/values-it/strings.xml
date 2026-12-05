@@ -30,4 +30,14 @@
     <string name="about_author">Realizzata da %1$s</string>
     <string name="about_license">Libera e open source, licenza MIT</string>
     <string name="close">Chiudi</string>
+    <string name="update_check">Controlla aggiornamenti</string>
+    <string name="update_auto">Controllo automatico</string>
+    <string name="update_title">Aggiornamento disponibile</string>
+    <string name="update_text">È disponibile FidelityCard %1$s (installata: %2$s).\n\nScaricarla ora? Finito il download, apri il file per installarla: le carte restano.</string>
+    <string name="update_download">Scarica</string>
+    <string name="update_news">Novità</string>
+    <string name="update_later">Più tardi</string>
+    <string name="update_none">Hai già l\'ultima versione (%1$s).</string>
+    <string name="update_error">Impossibile controllare gli aggiornamenti. Verifica la connessione a Internet e riprova.</string>
+    <string name="update_banner">Disponibile la versione %1$s · tocca per aggiornare</string>
 </resources>

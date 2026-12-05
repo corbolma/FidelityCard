@@ -67,6 +67,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 data class Carta(val id: Long, val nome: String, val numero: String, val formato: String, val colore: Long)
 
@@ -152,6 +154,41 @@ fun leggiCodiceDaImmagine(ctx: Context, uri: Uri): Pair<String, String>? = try {
         trovato
     }
 } catch (e: Exception) { null }
+
+/** Ultima release pubblicata su GitHub. */
+data class Aggiornamento(val versione: String, val apk: String?, val pagina: String)
+
+/** Legge l'ultima release dal repository (come le app Corbol). Lancia un'eccezione se non riesce. */
+fun ultimaRelease(versioneApp: String): Aggiornamento {
+    val api = URL_PROGETTO.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/latest"
+    val conn = URL(api).openConnection() as HttpURLConnection
+    try {
+        conn.connectTimeout = 10000; conn.readTimeout = 10000
+        conn.setRequestProperty("Accept", "application/vnd.github+json")
+        conn.setRequestProperty("User-Agent", "FidelityCard/$versioneApp")
+        val o = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        val tag = o.getString("tag_name").removePrefix("v")
+        val assets = o.optJSONArray("assets") ?: JSONArray()
+        // si propone solo un APK pubblicato nelle release di questo repository
+        val apk = (0 until assets.length()).map { assets.getJSONObject(it).optString("browser_download_url") }
+            .firstOrNull { it.startsWith("$URL_PROGETTO/releases/download/") && it.endsWith(".apk") }
+        return Aggiornamento(tag, apk, "$URL_PROGETTO/releases/tag/v$tag")
+    } finally { conn.disconnect() }
+}
+
+/** true se la versione a è più recente di b (es. "2.10" > "2.9"). */
+fun piuRecente(a: String, b: String): Boolean {
+    val x = a.split('.').map { it.toIntOrNull() ?: 0 }
+    val y = b.split('.').map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(x.size, y.size)) {
+        val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
+        if (d != 0) return d > 0
+    }
+    return false
+}
+
+fun versioneApp(ctx: Context): String =
+    try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { null } ?: "?"
 
 private fun linguaSalvata(ctx: Context): String =
     ctx.getSharedPreferences("impostazioni", Context.MODE_PRIVATE).getString("lingua", "") ?: ""
@@ -252,6 +289,29 @@ fun App(
     }
 
     fun avviso(testo: String) = Toast.makeText(ctx, testo, Toast.LENGTH_LONG).show()
+
+    // Controllo aggiornamenti: automatico al massimo una volta al giorno (disattivabile), o a richiesta dal menu
+    val impostazioni = remember { ctx.getSharedPreferences("impostazioni", Context.MODE_PRIVATE) }
+    var autoAggiorna by remember { mutableStateOf(impostazioni.getBoolean("autoAggiorna", true)) }
+    var aggiornamento by remember { mutableStateOf<Aggiornamento?>(null) }
+    var mostraAggiornamento by remember { mutableStateOf(false) }
+    val versione = remember { versioneApp(ctx) }
+    fun controllaAggiornamenti(manuale: Boolean) {
+        impostazioni.edit().putLong("ultimoControllo", System.currentTimeMillis()).apply()
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { try { ultimaRelease(versione) } catch (e: Exception) { null } }
+            when {
+                r == null -> if (manuale) avviso(ctx.getString(R.string.update_error))
+                piuRecente(r.versione, versione) -> { aggiornamento = r; if (manuale) mostraAggiornamento = true }
+                manuale -> avviso(ctx.getString(R.string.update_none, versione))
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (autoAggiorna && System.currentTimeMillis() - impostazioni.getLong("ultimoControllo", 0) > 24 * 3600 * 1000L)
+            controllaAggiornamenti(false)
+    }
+    aggiornamento?.let { a -> if (mostraAggiornamento) DialogoAggiornamento(a, versione) { mostraAggiornamento = false } }
     val esporta = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             if (esportaBackup(ctx, uri, carte)) avviso(ctx.getString(R.string.backup_saved, carte.size))
@@ -322,7 +382,10 @@ fun App(
                     SelettoreLingua(lingua, onLingua)
                     MenuBackup(
                         onEsporta = { esporta.launch("FidelityCard-backup-${java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())}.json") },
-                        onImporta = { importa.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+                        onImporta = { importa.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                        onControlla = { controllaAggiornamenti(true) },
+                        autoAggiorna = autoAggiorna,
+                        onAutoAggiorna = { autoAggiorna = it; impostazioni.edit().putBoolean("autoAggiorna", it).apply() }
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = BLU, titleContentColor = Color.White)
@@ -340,7 +403,13 @@ fun App(
             }
         }
     ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad)) {
+        Column(Modifier.fillMaxSize().padding(pad)) {
+        aggiornamento?.let { a ->
+            Text(stringResource(R.string.update_banner, a.versione), color = Color.White, fontWeight = FontWeight.Medium,
+                modifier = Modifier.fillMaxWidth().background(Color(0xFF43A047)).clickable { mostraAggiornamento = true }
+                    .padding(horizontal = 16.dp, vertical = 12.dp))
+        }
+        Box(Modifier.fillMaxSize()) {
             if (carte.isEmpty()) {
                 Text(
                     stringResource(R.string.no_cards),
@@ -370,6 +439,7 @@ fun App(
                 }
             }
         }
+        }
     }
 }
 
@@ -393,7 +463,10 @@ fun SelettoreLingua(lingua: String, onLingua: (String) -> Unit) {
 }
 
 @Composable
-fun MenuBackup(onEsporta: () -> Unit, onImporta: () -> Unit) {
+fun MenuBackup(
+    onEsporta: () -> Unit, onImporta: () -> Unit,
+    onControlla: () -> Unit, autoAggiorna: Boolean, onAutoAggiorna: (Boolean) -> Unit
+) {
     var menu by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     if (info) Informazioni { info = false }
@@ -402,6 +475,10 @@ fun MenuBackup(onEsporta: () -> Unit, onImporta: () -> Unit) {
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.backup_export)) }, onClick = { menu = false; onEsporta() })
             DropdownMenuItem(text = { Text(stringResource(R.string.backup_import)) }, onClick = { menu = false; onImporta() })
+            HorizontalDivider()
+            DropdownMenuItem(text = { Text(stringResource(R.string.update_check)) }, onClick = { menu = false; onControlla() })
+            DropdownMenuItem(text = { Text((if (autoAggiorna) "✓  " else "     ") + stringResource(R.string.update_auto)) },
+                onClick = { onAutoAggiorna(!autoAggiorna) })
             HorizontalDivider()
             DropdownMenuItem(text = { Text(stringResource(R.string.about)) }, onClick = { menu = false; info = true })
         }
@@ -413,9 +490,7 @@ fun MenuBackup(onEsporta: () -> Unit, onImporta: () -> Unit) {
 fun Informazioni(onChiudi: () -> Unit) {
     val ctx = LocalContext.current
     val uri = LocalUriHandler.current
-    val versione = remember {
-        try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { null } ?: "?"
-    }
+    val versione = remember { versioneApp(ctx) }
     AlertDialog(
         onDismissRequest = onChiudi,
         title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
@@ -431,6 +506,24 @@ fun Informazioni(onChiudi: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = onChiudi) { Text(stringResource(R.string.close)) } }
+    )
+}
+
+/** Propone di scaricare la nuova versione: il download parte nel browser, poi si apre l'APK per installarlo. */
+@Composable
+fun DialogoAggiornamento(a: Aggiornamento, installata: String, onChiudi: () -> Unit) {
+    val uri = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onChiudi,
+        title = { Text(stringResource(R.string.update_title)) },
+        text = { Text(stringResource(R.string.update_text, a.versione, installata)) },
+        confirmButton = { TextButton(onClick = { onChiudi(); uri.openUri(a.apk ?: a.pagina) }) { Text(stringResource(R.string.update_download)) } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { uri.openUri(a.pagina) }) { Text(stringResource(R.string.update_news)) }
+                TextButton(onClick = onChiudi) { Text(stringResource(R.string.update_later)) }
+            }
+        }
     )
 }
 
