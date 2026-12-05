@@ -10,8 +10,8 @@ android {
         applicationId = "com.corboli.fidelitycard"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 3
+        versionName = "2.1"
     }
     buildFeatures { compose = true }
     compileOptions {
