@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draganddrop.DragAndDropEvent
@@ -70,6 +71,8 @@ import org.json.JSONObject
 data class Carta(val id: Long, val nome: String, val numero: String, val formato: String, val colore: Long)
 
 val BLU = Color(0xFF1E88E5)
+/** Sfondo chiaro ma tenue, meno abbagliante del bianco puro */
+val SFONDO = Color(0xFFECEFF3)
 const val URL_PROGETTO = "https://github.com/corbolma/FidelityCard"
 val COLORI = listOf(0xFFE53935, 0xFF1E88E5, 0xFF43A047, 0xFFFB8C00, 0xFF8E24AA, 0xFF546E7A)
 val FORMATI = listOf(
@@ -225,7 +228,8 @@ fun App(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var carte by remember { mutableStateOf(archivio.carica()) }
-    var aperta by remember { mutableStateOf<Carta?>(null) }
+    // si salva solo l'id, così la carta aperta sopravvive a una ricreazione dell'activity
+    var apertaId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Carta in modifica: id 0 = nuova carta
     var editor by remember { mutableStateOf<Carta?>(null) }
     var trascinando by remember { mutableStateOf(false) }
@@ -268,7 +272,7 @@ fun App(
     }
 
     LaunchedEffect(condivisa) {
-        if (condivisa != null) { aperta = null; daImmagine(condivisa); onCondivisaGestita() }
+        if (condivisa != null) { apertaId = null; daImmagine(condivisa); onCondivisaGestita() }
     }
 
     val bersaglio = remember {
@@ -290,24 +294,23 @@ fun App(
     editor?.let { e ->
         EditorCarta(e, onAnnulla = { editor = null }) { salvata ->
             if (salvata.id == 0L) aggiorna(carte + salvata.copy(id = System.currentTimeMillis()))
-            else {
-                aggiorna(carte.map { if (it.id == salvata.id) salvata else it })
-                if (aperta?.id == salvata.id) aperta = salvata
-            }
+            else aggiorna(carte.map { if (it.id == salvata.id) salvata else it })
             editor = null
         }
     }
 
-    val c = aperta
+    val c = carte.find { it.id == apertaId }
     if (c != null) {
         DisposableEffect(c.id) { luminosita(true); onDispose { luminosita(false) } }
-        BackHandler { aperta = null }
-        Dettaglio(c, onChiudi = { aperta = null }, onModifica = { editor = c },
-            onElimina = { aggiorna(carte.filter { it.id != c.id }); aperta = null })
+        // la carta si chiude solo con la X o con "Chiudi": il gesto indietro viene ignorato
+        BackHandler { }
+        Dettaglio(c, onChiudi = { apertaId = null }, onModifica = { editor = c },
+            onElimina = { aggiorna(carte.filter { it.id != c.id }); apertaId = null })
         return
     }
 
     Scaffold(
+        containerColor = SFONDO,
         modifier = Modifier.dragAndDropTarget(
             shouldStartDragAndDrop = { ev -> ev.mimeTypes().any { it.startsWith("image/") } },
             target = bersaglio
@@ -351,7 +354,7 @@ fun App(
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(carte, key = { it.id }) { carta ->
                         Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp))
-                            .background(Color(carta.colore)).clickable { aperta = carta }.padding(20.dp)) {
+                            .background(Color(carta.colore)).clickable { apertaId = carta.id }.padding(20.dp)) {
                             Text(carta.nome, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                             Text(carta.numero, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.align(Alignment.BottomStart))
                         }
@@ -475,19 +478,26 @@ fun EditorCarta(iniziale: Carta, onAnnulla: () -> Unit, onSalva: (Carta) -> Unit
 fun Dettaglio(c: Carta, onChiudi: () -> Unit, onModifica: () -> Unit, onElimina: () -> Unit) {
     var conferma by remember { mutableStateOf(false) }
     val bmp = remember(c.numero, c.formato) { creaBarcode(c.numero, c.formato, 900, 300) }
-    Column(Modifier.fillMaxSize().background(Color.White).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(c.nome, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(24.dp))
-        if (bmp != null) Image(bmp.asImageBitmap(), contentDescription = c.numero, modifier = Modifier.fillMaxWidth())
-        else Text(stringResource(R.string.invalid_number, c.formato), color = Color.Red, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(12.dp))
-        Text(c.numero, fontSize = 22.sp, letterSpacing = 2.sp, color = Color.Black)
-        Spacer(Modifier.height(40.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onChiudi) { Text(stringResource(R.string.back)) }
-            OutlinedButton(onClick = onModifica) { Text(stringResource(R.string.edit)) }
-            OutlinedButton(onClick = { conferma = true }) { Text(stringResource(R.string.delete)) }
+    Box(Modifier.fillMaxSize().background(SFONDO).systemBarsPadding()) {
+        Column(Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(c.nome, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(24.dp))
+            // il codice resta su un riquadro bianco: serve il contrasto pieno per la lettura alla cassa
+            if (bmp != null) Image(bmp.asImageBitmap(), contentDescription = c.numero,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).padding(16.dp))
+            else Text(stringResource(R.string.invalid_number, c.formato), color = Color.Red, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(12.dp))
+            Text(c.numero, fontSize = 22.sp, letterSpacing = 2.sp, color = Color.Black)
+            Spacer(Modifier.height(40.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onChiudi) { Text(stringResource(R.string.close)) }
+                OutlinedButton(onClick = onModifica) { Text(stringResource(R.string.edit)) }
+                OutlinedButton(onClick = { conferma = true }) { Text(stringResource(R.string.delete)) }
+            }
+        }
+        IconButton(onClick = onChiudi, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+            Text("✕", fontSize = 26.sp, color = Color.Black)
         }
     }
     if (conferma) AlertDialog(

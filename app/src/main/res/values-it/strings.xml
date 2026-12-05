@@ -12,7 +12,6 @@
     <string name="code_type">Codice</string>
     <string name="save">Salva</string>
     <string name="cancel">Annulla</string>
-    <string name="back">Indietro</string>
     <string name="edit">Modifica</string>
     <string name="delete">Elimina</string>
     <string name="delete_confirm">Eliminare %1$s?</string>

@@ -12,7 +12,6 @@
     <string name="code_type">Code</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
-    <string name="back">Back</string>
     <string name="edit">Edit</string>
     <string name="delete">Delete</string>
     <string name="delete_confirm">Delete %1$s?</string>
